@@ -62,7 +62,9 @@ const statusConfig: Record<CallStatus, { label: string; color: string; icon: Rea
 // ─── Main Component ────────────────────────────────────────────────────────────
 const CustomCall: React.FC = () => {
   const navigate = useNavigate();
-  const [phoneNumber, setPhoneNumber] = useState('+91');
+  const [countryCode, setCountryCode] = useState('+91');
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const [activePhoneNumber, setActivePhoneNumber] = useState('');
   const [selectedAgentId, setSelectedAgentId] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [agentError, setAgentError] = useState('');
@@ -79,24 +81,28 @@ const CustomCall: React.FC = () => {
   const isConnecting = status === 'connecting' || status === 'ending';
   const hasEnded = status === 'ended';
 
-  // Auto-redirect to call logs after call ends (single call use-case)
-  // useEffect(() => {
-  //   if (hasEnded && !hasRedirected.current) {
-  //     hasRedirected.current = true;
-  //     const timer = setTimeout(() => navigate('/call-logs'), 2500);
-  //     return () => clearTimeout(timer);
-  //   }
-  // }, [hasEnded, navigate]);
-
   // Reset redirect flag when status goes back to idle
   useEffect(() => {
     if (status === 'idle') hasRedirected.current = false;
   }, [status]);
 
+  const getFullPhoneNumber = () => {
+    let rawPhone = phoneDigits.trim();
+    if (!rawPhone) return '';
+    if (rawPhone.startsWith('+')) {
+      return rawPhone.replace(/[\s\-().]/g, '');
+    }
+    if (rawPhone.startsWith('0')) {
+      rawPhone = rawPhone.slice(1);
+    }
+    return (countryCode + rawPhone).replace(/[\s\-().]/g, '');
+  };
+
   const handleStart = async () => {
+    const fullPhone = getFullPhoneNumber();
     let valid = true;
-    if (!validateE164(phoneNumber)) {
-      setPhoneError('Enter a valid E.164 number, e.g. +918267818161');
+    if (!validateE164(fullPhone)) {
+      setPhoneError('Enter a valid phone number, e.g. +918267818161');
       valid = false;
     } else {
       setPhoneError('');
@@ -109,8 +115,9 @@ const CustomCall: React.FC = () => {
     }
     if (!valid) return;
 
+    setActivePhoneNumber(fullPhone);
     hasRedirected.current = false;
-    await startCall(phoneNumber.trim(), selectedAgentId);
+    await startCall(fullPhone, selectedAgentId);
   };
 
   const handleEnd = async () => {
@@ -173,7 +180,7 @@ const CustomCall: React.FC = () => {
 
             {/* Phone number */}
             <div className="text-center">
-              <p className="text-2xl font-black text-white tracking-wider">{phoneNumber}</p>
+              <p className="text-2xl font-black text-white tracking-wider">{activePhoneNumber}</p>
               <p className="text-xs text-gray-500 mt-1">
                 {isLive ? 'In conversation' : isConnecting ? 'Dialing...' : 'Call ended'}
               </p>
@@ -298,23 +305,54 @@ const CustomCall: React.FC = () => {
               <Phone size={16} className="text-vani-plum" />
               Phone Number
             </label>
-            <input
-              id="custom-call-phone"
-              type="tel"
-              placeholder="+91XXXXXXXXXX"
-              value={phoneNumber}
-              onChange={e => { setPhoneNumber(e.target.value); setPhoneError(''); }}
-              className={`w-full h-14 px-4 bg-gray-50 dark:bg-white/5 border-2 rounded-xl text-lg font-medium dark:text-white outline-none transition-all ${phoneError
-                  ? 'border-red-500 focus:border-red-400'
-                  : 'border-gray-100 dark:border-white/10 focus:border-vani-plum'
-                }`}
-            />
+            <div className="flex gap-2">
+              <select
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                className="h-14 px-3 bg-gray-50 dark:bg-white/5 border-2 border-gray-100 dark:border-white/10 rounded-xl text-base dark:text-white outline-none focus:border-vani-plum font-semibold"
+              >
+                <option value="+91">🇮🇳 +91</option>
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="+61">🇦🇺 +61</option>
+                <option value="+971">🇦🇪 +971</option>
+                <option value="+65">🇸🇬 +65</option>
+                <option value="+49">🇩🇪 +49</option>
+                <option value="+33">🇫🇷 +33</option>
+                <option value="+81">🇯🇵 +81</option>
+              </select>
+              <input
+                id="custom-call-phone"
+                type="tel"
+                placeholder="8267818161"
+                value={phoneDigits}
+                onChange={e => {
+                  const val = e.target.value;
+                  setPhoneError('');
+                  if (val.startsWith('+')) {
+                    const found = ['+971', '+33', '+81', '+61', '+65', '+49', '+91', '+44', '+1'].find(prefix => val.startsWith(prefix));
+                    if (found) {
+                      setCountryCode(found);
+                      setPhoneDigits(val.slice(found.length).replace(/[\s\-()]/g, ''));
+                    } else {
+                      setPhoneDigits(val);
+                    }
+                  } else {
+                    setPhoneDigits(val);
+                  }
+                }}
+                className={`flex-1 h-14 px-4 bg-gray-50 dark:bg-white/5 border-2 rounded-xl text-lg font-medium dark:text-white outline-none transition-all ${phoneError
+                    ? 'border-red-500 focus:border-red-400'
+                    : 'border-gray-100 dark:border-white/10 focus:border-vani-plum'
+                  }`}
+              />
+            </div>
             {phoneError ? (
               <p className="text-xs text-red-500 flex items-center gap-1">
                 <AlertTriangle size={11} /> {phoneError}
               </p>
             ) : (
-              <p className="text-xs text-gray-400">E.164 format required — e.g. +918267818161</p>
+              <p className="text-xs text-gray-400">Select country code and enter phone number. Pasting full + E.164 number works too.</p>
             )}
           </div>
 

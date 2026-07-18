@@ -74,6 +74,27 @@ export interface Call {
     endedReason: string;
     agentId?: string;
     agentName?: string;
+    metrics?: {
+        averageLatency: number;
+        turns: {
+            turnIndex: number;
+            userSpeechDuration?: number;
+            sttLatency?: number;
+            llmTTFT: number;
+            llmTTFS: number;
+            ttsTTFA: number;
+            totalTurnLatency: number;
+        }[];
+    };
+    traces?: {
+        service: string;
+        operation: string;
+        startTime: number;
+        endTime: number;
+        durationMs: number;
+        status: string;
+        metadata: any;
+    }[];
 }
 
 // Voice Types

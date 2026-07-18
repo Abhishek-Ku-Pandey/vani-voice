@@ -13,7 +13,8 @@ import {
     Download,
     Loader2,
     MessageSquare,
-    RefreshCw
+    RefreshCw,
+    Activity
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Call } from '../lib/types';
@@ -245,6 +246,148 @@ const CallDetails: React.FC = () => {
                     )}
                 </Card>
             </div>
+
+            {/* Distributed Traces Waterfall */}
+            {call.traces && call.traces.length > 0 && (
+                <Card className="p-6 border-2 mt-6">
+                    <div className="flex items-center gap-3 mb-6">
+                        <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
+                            <Activity size={16} className="text-indigo-500" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-black dark:text-white">Distributed Traces Waterfall</h2>
+                            <p className="text-xs text-gray-500">
+                                Detailed timeline of backend service execution
+                            </p>
+                        </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                        {(() => {
+                            const validTraces = call.traces!.filter(t => t.startTime && t.endTime && t.durationMs > 0);
+                            if (validTraces.length === 0) return null;
+                            
+                            const sortedTraces = [...validTraces].sort((a, b) => a.startTime - b.startTime);
+                            const minTime = Math.min(...sortedTraces.map(t => t.startTime));
+                            const maxTime = Math.max(...sortedTraces.map(t => t.endTime));
+                            const totalDuration = maxTime - minTime || 1;
+
+                            const getServiceColor = (service: string) => {
+                                switch (service) {
+                                    case 'llm': return 'bg-purple-500';
+                                    case 'tts': return 'bg-orange-400';
+                                    case 'stt': return 'bg-blue-500';
+                                    default: return 'bg-gray-500';
+                                }
+                            };
+
+                            return (
+                                <div className="relative border-l border-gray-200 dark:border-gray-800 pl-4 py-2 space-y-2">
+                                    {sortedTraces.map((trace, i) => {
+                                        const leftPct = ((trace.startTime - minTime) / totalDuration) * 100;
+                                        const widthPct = Math.max(0.5, (trace.durationMs / totalDuration) * 100);
+                                        
+                                        return (
+                                            <div key={i} className="relative flex flex-col mb-4 bg-gray-50 dark:bg-white/5 rounded-xl p-3 border border-gray-100 dark:border-white/10">
+                                                <div className="flex justify-between text-xs mb-2">
+                                                    <span className="font-bold text-gray-700 dark:text-gray-300">
+                                                        <span className="uppercase text-[10px] mr-2 text-gray-400 tracking-widest">{trace.service}</span>
+                                                        {trace.operation}
+                                                    </span>
+                                                    <span className="font-mono font-bold text-indigo-500">{trace.durationMs}ms</span>
+                                                </div>
+                                                <div className="w-full h-3 bg-gray-200 dark:bg-gray-800 rounded-full relative">
+                                                    <div 
+                                                        className={`absolute top-0 h-full rounded-full ${getServiceColor(trace.service)} transition-all hover:opacity-80`}
+                                                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                                                        title={`Metadata: ${JSON.stringify(trace.metadata)}`}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            );
+                        })()}
+                    </div>
+                </Card>
+            )}
+
+            {/* Network Latency Card */}
+            {call.metrics && call.metrics.turns && call.metrics.turns.length > 0 && (
+                <Card className="p-6 border-2">
+                    <div className="flex items-center justify-between mb-6">
+                        <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                                <Activity size={16} className="text-blue-500" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-black dark:text-white">Network Latency Analysis</h2>
+                                <p className="text-xs text-gray-500">
+                                    Turn-by-turn API response times
+                                </p>
+                            </div>
+                        </div>
+                        <div className="text-right">
+                            <p className="text-2xl font-black text-blue-500">{call.metrics.averageLatency}ms</p>
+                            <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Avg Total Latency</p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-6">
+                        {call.metrics.turns.map((turn, i) => {
+                            const total = turn.totalTurnLatency || 1;
+                            const llmTTFTPct = Math.max(2, (turn.llmTTFT / total) * 100);
+                            const llmSentencePct = Math.max(2, ((turn.llmTTFS - turn.llmTTFT) / total) * 100);
+                            const ttsPct = Math.max(2, (turn.ttsTTFA / total) * 100);
+
+                            return (
+                                <div key={i} className="bg-gray-50 dark:bg-white/5 rounded-xl p-4 border border-gray-100 dark:border-white/10">
+                                    <div className="flex justify-between text-sm mb-2">
+                                        <span className="font-bold text-gray-700 dark:text-gray-300">Turn #{turn.turnIndex + 1}</span>
+                                        <span className="font-mono font-bold text-blue-500">{turn.totalTurnLatency}ms Total</span>
+                                    </div>
+                                    
+                                    {/* Stacked Bar */}
+                                    <div className="w-full h-4 bg-gray-200 dark:bg-gray-800 rounded-full flex overflow-hidden mb-3">
+                                        <div 
+                                            style={{ width: `${llmTTFTPct}%` }} 
+                                            className="h-full bg-purple-500 transition-all hover:opacity-80" 
+                                            title={`LLM First Token: ${turn.llmTTFT}ms`}
+                                        />
+                                        <div 
+                                            style={{ width: `${llmSentencePct}%` }} 
+                                            className="h-full bg-purple-400 transition-all hover:opacity-80" 
+                                            title={`LLM Sentence Gen: ${turn.llmTTFS - turn.llmTTFT}ms`}
+                                        />
+                                        <div 
+                                            style={{ width: `${ttsPct}%` }} 
+                                            className="h-full bg-orange-400 transition-all hover:opacity-80" 
+                                            title={`TTS Audio Gen: ${turn.ttsTTFA}ms`}
+                                        />
+                                    </div>
+
+                                    {/* Legend */}
+                                    <div className="flex gap-4 text-xs font-medium text-gray-500 mt-2">
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2.5 h-2.5 rounded-sm bg-purple-500"></div>
+                                            <span>AI Thinking ({turn.llmTTFT}ms)</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2.5 h-2.5 rounded-sm bg-purple-400"></div>
+                                            <span>AI Typing ({turn.llmTTFS - turn.llmTTFT}ms)</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2.5 h-2.5 rounded-sm bg-orange-400"></div>
+                                            <span>Audio Gen ({turn.ttsTTFA}ms)</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </Card>
+            )}
 
             {/* Transcript Card */}
             <Card className="p-6 border-2">

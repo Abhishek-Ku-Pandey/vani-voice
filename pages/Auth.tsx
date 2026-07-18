@@ -5,7 +5,7 @@ import { Mail, Lock, Chrome, ArrowRight, Github, Loader2, User, Phone, AlertCirc
 import { useAuth } from '../hooks/useAuth';
 
 const Auth: React.FC<{ mode?: 'login' | 'signup' }> = () => {
-  const mode = 'login'; // Force login mode
+  const [mode] = useState<'login' | 'signup'>('login'); // Force login mode
   const navigate = useNavigate();
   const { login, register, isLoading, error, clearError, isAuthenticated } = useAuth();
 

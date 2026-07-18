@@ -557,9 +557,8 @@ const CreateAgentWizard: React.FC = () => {
                   className="w-full px-4 py-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 rounded-xl text-sm dark:text-white focus:ring-2 focus:ring-vani-plum/20 outline-none"
                 >
                   <option value="openai">OpenAI</option>
-                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Gemini</option>
                   <option value="groq">Groq</option>
-                  <option value="together-ai">Together AI</option>
                 </select>
               </div>
               <div className="space-y-2">

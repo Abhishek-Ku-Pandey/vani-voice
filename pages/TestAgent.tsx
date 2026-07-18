@@ -13,7 +13,8 @@ const TestAgent: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const { agent, loading: agentLoading, error: agentError } = useAgent(id || null);
 
-    const [phoneNumber, setPhoneNumber] = useState('+91');
+    const [countryCode, setCountryCode] = useState('+91');
+    const [phoneDigits, setPhoneDigits] = useState('');
     const [callResult, setCallResult] = useState<any>(null);
 
     const { makeCall, calling, error } = useIndependentCall();
@@ -22,7 +23,17 @@ const TestAgent: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        const cleanPhone = phoneNumber.replace(/\s/g, '');
+        let rawPhone = phoneDigits.trim();
+        let fullPhone = rawPhone;
+        
+        if (!fullPhone.startsWith('+')) {
+            if (fullPhone.startsWith('0')) {
+                fullPhone = fullPhone.slice(1);
+            }
+            fullPhone = countryCode + fullPhone;
+        }
+
+        const cleanPhone = fullPhone.replace(/[\s\-().]/g, '');
         if (!validateE164(cleanPhone)) {
             alert('Please enter a valid phone number in E.164 format (e.g., +918267818161)');
             return;
@@ -105,15 +116,46 @@ const TestAgent: React.FC = () => {
                             <Phone size={18} className="text-vani-plum" />
                             Phone Number to Call
                         </Label>
-                        <Input
-                            type="tel"
-                            placeholder="+91XXXXXXXXXX"
-                            value={phoneNumber}
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                            className="h-14 text-lg font-medium"
-                        />
+                        <div className="flex gap-2">
+                            <select
+                                value={countryCode}
+                                onChange={(e) => setCountryCode(e.target.value)}
+                                className="h-14 px-3 bg-gray-50 dark:bg-white/5 border-2 border-gray-100 dark:border-white/10 rounded-xl text-base dark:text-white outline-none focus:border-vani-plum font-semibold"
+                            >
+                                <option value="+91">🇮🇳 +91</option>
+                                <option value="+1">🇺🇸 +1</option>
+                                <option value="+44">🇬🇧 +44</option>
+                                <option value="+61">🇦🇺 +61</option>
+                                <option value="+971">🇦🇪 +971</option>
+                                <option value="+65">🇸🇬 +65</option>
+                                <option value="+49">🇩🇪 +49</option>
+                                <option value="+33">🇫🇷 +33</option>
+                                <option value="+81">🇯🇵 +81</option>
+                            </select>
+                            <Input
+                                type="tel"
+                                placeholder="8267818161"
+                                value={phoneDigits}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val.startsWith('+')) {
+                                        const found = ['+971', '+33', '+81', '+61', '+65', '+49', '+91', '+44', '+1'].find(prefix => val.startsWith(prefix));
+                                        if (found) {
+                                            setCountryCode(found);
+                                            setPhoneDigits(val.slice(found.length).replace(/[\s\-()]/g, ''));
+                                        } else {
+                                            setPhoneDigits(val);
+                                        }
+                                    } else {
+                                        setPhoneDigits(val);
+                                    }
+                                }}
+                                className="flex-1 h-14 text-lg font-medium"
+                                required
+                            />
+                        </div>
                         <p className="text-xs text-gray-500">
-                            Use E.164 format. Example: +918267818161
+                            Select country code and enter phone number. Pasting a full number starting with '+' is also supported.
                         </p>
                     </div>
 

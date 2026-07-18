@@ -240,6 +240,7 @@ const LogsRecordings: React.FC = () => {
                     <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">Contact</th>
                     <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">Summary Preview</th>
                     <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">Status</th>
+                    <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400">Avg Latency</th>
                     <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-wider text-gray-400 text-right">Details</th>
                   </tr>
                 </thead>
@@ -297,6 +298,17 @@ const LogsRecordings: React.FC = () => {
                             <Badge variant={['ended', 'completed'].includes(call.status || '') ? 'success' : 'warning'}>
                               {call.status || 'Unknown'}
                             </Badge>
+                          </td>
+                          <td className="px-6 py-4">
+                            {call.metrics && call.metrics.averageLatency ? (
+                                <div className="flex items-center gap-1.5 text-xs font-mono font-medium">
+                                    <span className={call.metrics.averageLatency < 800 ? "text-emerald-500" : call.metrics.averageLatency < 1500 ? "text-amber-500" : "text-rose-500"}>
+                                        {call.metrics.averageLatency}ms
+                                    </span>
+                                </div>
+                            ) : (
+                                <span className="text-gray-400 text-xs italic">—</span>
+                            )}
                           </td>
                           <td className="px-6 py-4 text-right">
                             <div className="flex items-center justify-end gap-2 text-gray-400">

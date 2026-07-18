@@ -32,7 +32,7 @@ import { useModalWarmup } from '../hooks/useModalWarmup';
 //  • 10-digit Indian:  9XXXXXXXXX  → +919XXXXXXXXX
 //  • 11-digit with 0:  09XXXXXXXXX → +919XXXXXXXXX
 //  • Strips spaces, dashes, dots, parentheses
-function autoFormatPhone(raw: string): string {
+function autoFormatPhone(raw: string, defaultCountryCode: string = '+91'): string {
     // Remove common formatting characters
     let n = raw.replace(/[\s\-().+]/g, '').trim();
     if (!n) return raw;
@@ -42,23 +42,25 @@ function autoFormatPhone(raw: string): string {
         return '+' + n;
     }
 
-    // 10-digit number → prepend +91
+    const cleanPrefix = defaultCountryCode.replace('+', '');
+
+    // 10-digit number → prepend defaultCountryCode
     if (/^\d{10}$/.test(n)) {
-        return '+91' + n;
+        return defaultCountryCode + n;
     }
 
-    // 11-digit starting with 0 → strip leading 0, prepend +91
+    // 11-digit starting with 0 → strip leading 0, prepend defaultCountryCode
     if (/^0\d{10}$/.test(n)) {
-        return '+91' + n.slice(1);
+        return defaultCountryCode + n.slice(1);
     }
 
-    // 12-digit starting with 91 → prepend +
-    if (/^91\d{10}$/.test(n)) {
+    // N-digit starting with the clean default prefix (without +) → prepend +
+    if (n.startsWith(cleanPrefix) && n.length === (cleanPrefix.length + 10)) {
         return '+' + n;
     }
 
-    // 13-digit starting with 091 → +91XXXXXXXXXX
-    if (/^091\d{10}$/.test(n)) {
+    // 13-digit starting with 0 + clean prefix → +[prefix]XXXXXXXXXX
+    if (n.startsWith('0' + cleanPrefix) && n.length === (cleanPrefix.length + 11)) {
         return '+' + n.slice(1);
     }
 
@@ -109,7 +111,7 @@ function detectColumns(headers: string[]): { phoneCol: number; nameCol: number }
 
 // ─── Parse rows from a 2D array (sheet data) ──────────────────────────────────
 // Handles header detection, column auto-detection, phone formatting.
-function parseRows(rows: string[][]): { to: string; name: string }[] {
+function parseRows(rows: string[][], defaultCountryCode: string = '+91'): { to: string; name: string }[] {
     if (!rows.length) return [];
 
     // First non-empty row: check if it looks like a header
@@ -144,7 +146,7 @@ function parseRows(rows: string[][]): { to: string; name: string }[] {
 
         if (!rawPhone) continue;
 
-        const phone = autoFormatPhone(rawPhone);
+        const phone = autoFormatPhone(rawPhone, defaultCountryCode);
         entries.push({ to: phone, name: rawName });
     }
 
@@ -193,6 +195,7 @@ const BulkCall: React.FC = () => {
     const [text, setText] = useState('');
     const [campaignName, setCampaignName] = useState('');
     const [selectedAgentId, setSelectedAgentId] = useState('default');
+    const [defaultCountryCode, setDefaultCountryCode] = useState('+91');
     const [concurrency, setConcurrency] = useState(3);
     const [starting, setStarting] = useState(false);
     const [fileName, setFileName] = useState<string | null>(null);
@@ -221,7 +224,7 @@ const BulkCall: React.FC = () => {
             const rawPhone = parts[0];
             const name = parts.slice(1).join(' ').trim(); // rest = name (handles multi-word names)
             if (!rawPhone) continue;
-            const phone = autoFormatPhone(rawPhone);
+            const phone = autoFormatPhone(rawPhone, defaultCountryCode);
             entries.push({ to: phone, name });
         }
 
@@ -238,7 +241,7 @@ const BulkCall: React.FC = () => {
         const invalid = withValidity.filter(x => !x.valid);
 
         return { countRaw: entries.length, countUnique: deduped.length, valid, invalid };
-    }, [text]);
+    }, [text, defaultCountryCode]);
 
     const progress = useMemo(() => {
         return 0; // Migrated to Campaign Details
@@ -281,7 +284,7 @@ const BulkCall: React.FC = () => {
             }
 
             // Convert rows to textarea-friendly text (phone,name per line)
-            const entries = parseRows(rows);
+            const entries = parseRows(rows, defaultCountryCode);
             const lines = entries.map(e => e.name ? `${e.to},${e.name}` : e.to);
             setText(lines.join('\n'));
         } catch (err: any) {
@@ -390,7 +393,7 @@ const BulkCall: React.FC = () => {
                                 )}
                                 <p className="text-xs text-gray-500 mt-2">
                                     Supports any column order — phone, name, city, state etc.<br />
-                                    Numbers auto-formatted to international format (e.g. 9XXXXXXXXX → +919XXXXXXXXX)
+                                    Numbers auto-formatted to international format (e.g. 9XXXXXXXXX → {defaultCountryCode}9XXXXXXXXX)
                                 </p>
                             </div>
 
@@ -430,7 +433,7 @@ const BulkCall: React.FC = () => {
                                 className="w-full h-44 px-4 py-3 bg-gray-50 dark:bg-white/5 border-2 border-gray-100 dark:border-white/10 rounded-xl text-sm font-mono dark:text-white outline-none focus:border-vani-plum resize-none"
                             />
                             <p className="text-xs text-gray-500">
-                                10-digit numbers are auto-converted to <code className="bg-gray-100 dark:bg-white/10 px-1 rounded text-vani-plum">+91XXXXXXXXXX</code>.
+                                10-digit numbers are auto-converted to <code className="bg-gray-100 dark:bg-white/10 px-1 rounded text-vani-plum">{defaultCountryCode}XXXXXXXXXX</code>.
                                 Separate entries with newlines or semicolons.
                             </p>
                         </div>
@@ -528,6 +531,29 @@ const BulkCall: React.FC = () => {
                                 ))}
                             </div>
                         )}
+                    </Card>
+
+                    {/* Default Country Code */}
+                    <Card className="p-6 border-2">
+                        <Label className="mb-3 block">Default Country Code (for formatting)</Label>
+                        <select
+                            value={defaultCountryCode}
+                            onChange={(e) => setDefaultCountryCode(e.target.value)}
+                            className="w-full h-12 px-4 bg-gray-50 dark:bg-white/5 border-2 border-gray-100 dark:border-white/10 rounded-xl text-base dark:text-white outline-none focus:border-vani-plum font-semibold"
+                        >
+                            <option value="+91">🇮🇳 India (+91)</option>
+                            <option value="+1">🇺🇸 USA/Canada (+1)</option>
+                            <option value="+44">🇬🇧 UK (+44)</option>
+                            <option value="+61">🇦🇺 Australia (+61)</option>
+                            <option value="+971">🇦🇪 UAE (+971)</option>
+                            <option value="+65">🇸🇬 Singapore (+65)</option>
+                            <option value="+49">🇩🇪 Germany (+49)</option>
+                            <option value="+33">🇫🇷 France (+33)</option>
+                            <option value="+81">🇯🇵 Japan (+81)</option>
+                        </select>
+                        <p className="text-xs text-gray-500 mt-2">
+                            Numbers without a '+' prefix will automatically be formatted using this country code.
+                        </p>
                     </Card>
 
                     {/* Concurrency */}
